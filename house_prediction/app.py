@@ -26,7 +26,12 @@ from bson.objectid import ObjectId
 # ============================================================
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "change-this-local-development-key")
+secret_key = os.getenv("SECRET_KEY")
+if not secret_key and os.getenv("FLASK_ENV") == "production":
+    raise RuntimeError("SECRET_KEY must be configured in production.")
+app.config.update(SECRET_KEY=secret_key or "dev-only-change-me",
+    SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true")
 
 # Flask-Login Setup
 login_manager = LoginManager()
@@ -55,6 +60,7 @@ try:
     # Enforce one account per email address.
     mongo_db.users.create_index("email", unique=True)
     mongo_db.prediction_history.create_index([("user_id", 1), ("created_at", -1)])
+    mongo_db.favourites.create_index([("user_id", 1), ("prediction_id", 1)], unique=True)
     DB_TYPE = "mongodb"
     print(f"Connected to LOCAL MongoDB successfully: {MONGO_DB_NAME}")
 except Exception as exc:
@@ -292,7 +298,26 @@ def calculate_location_quality_score(data):
 # ML PREDICTION HELPER
 # ============================================================
 
+def validate_prediction_input(data):
+    """Reject non-finite, negative, implausible and malformed valuation inputs."""
+    limits = {"area_sqft": (1,100000), "bedrooms": (1,30), "bathrooms": (1,30),
+      "age_years": (0,200), "floors": (1,200), "parking": (0,100), "balcony": (0,30),
+      "distance_to_city_km": (0,500), "nearby_schools": (0,100), "nearby_hospitals": (0,100)}
+    for key, (low, high) in limits.items():
+        try: value = float(data[key])
+        except (KeyError, TypeError, ValueError): raise ValueError("Invalid numeric input: " + key)
+        if not __import__("math").isfinite(value) or value < low or value > high:
+            raise ValueError("Input out of allowed range: " + key)
+    choices = {"location":{"Mumbai","Bangalore","Delhi","Pune","Hyderabad","Chennai","Kochi","Kolkata","Ahmedabad","Jaipur"},
+      "property_type":{"Apartment","Villa","Independent House"},
+      "furnished_status":{"Furnished","Unfurnished","Semi-Furnished"},
+      "property_facing":{"North","South","East","West"}}
+    for key, allowed in choices.items():
+        if str(data.get(key,"")).strip() not in allowed: raise ValueError("Invalid selection: " + key)
+
+
 def make_prediction(data):
+    validate_prediction_input(data)
     if model is None:
         raise ValueError("Machine Learning Model is not loaded.")
 
@@ -385,8 +410,10 @@ def login():
         login_user(user_obj, remember=remember)
         flash(f"Welcome back, {user_obj.full_name}!", "success")
 
-        next_page = request.args.get("next")
-        return redirect(next_page or url_for("home"))
+        next_page = request.args.get("next", "")
+        if next_page.startswith("/") and not next_page.startswith("//"):
+            return redirect(next_page)
+        return redirect(url_for("home"))
 
     return render_template("login.html")
 
@@ -622,8 +649,11 @@ def api_predict():
             "currency": "INR"
         })
 
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    except Exception:
+        app.logger.exception("Prediction API failed")
+        return jsonify({"success": False, "error": "Prediction service temporarily unavailable"}), 500
 
 
 # ============================================================
@@ -700,5 +730,9 @@ def admin_users():
 # RUN SERVER
 # ============================================================
 
+from feature_suite import feature_bp
+app.config["FEATURE_DB"] = mongo_db
+app.register_blueprint(feature_bp)
+
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=5000, debug=os.getenv("FLASK_DEBUG", "false").lower() == "true")
