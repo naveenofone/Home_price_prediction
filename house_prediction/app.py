@@ -7,7 +7,9 @@ from dotenv import load_dotenv
 # Always load this project's own .env file.
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
-from datetime import datetime
+from datetime import datetime, timezone
+import secrets
+from urllib.parse import urlparse
 from flask import Flask, render_template, request, jsonify, redirect, url_for, flash, abort
 # pyrefly: ignore [missing-import]
 from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
@@ -26,7 +28,14 @@ from bson.objectid import ObjectId
 # ============================================================
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "change-this-local-development-key")
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "0").lower() in {"1", "true", "yes"},
+    PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=12),
+    MAX_CONTENT_LENGTH=1024 * 1024,
+)
 
 # Flask-Login Setup
 login_manager = LoginManager()
@@ -55,12 +64,12 @@ try:
     # Enforce one account per email address.
     mongo_db.users.create_index("email", unique=True)
     mongo_db.prediction_history.create_index([("user_id", 1), ("created_at", -1)])
+    mongo_db.saved_properties.create_index([("user_id", 1), ("created_at", -1)])
     DB_TYPE = "mongodb"
     print(f"Connected to LOCAL MongoDB successfully: {MONGO_DB_NAME}")
 except Exception as exc:
     raise RuntimeError(
-        "Could not connect to local MongoDB. Make sure MongoDB Community Server "
-        "is installed and its Windows service is running. Connection: " + MONGO_URI
+        "Could not connect to local MongoDB. Check the MongoDB service and MONGO_URI."
     ) from exc
 
 
@@ -385,8 +394,10 @@ def login():
         login_user(user_obj, remember=remember)
         flash(f"Welcome back, {user_obj.full_name}!", "success")
 
-        next_page = request.args.get("next")
-        return redirect(next_page or url_for("home"))
+        next_page = request.args.get("next", "")
+        parsed = urlparse(next_page)
+        safe_next = bool(next_page) and not parsed.scheme and not parsed.netloc and next_page.startswith("/") and not next_page.startswith("//")
+        return redirect(next_page if safe_next else url_for("home"))
 
     return render_template("login.html")
 
@@ -700,5 +711,9 @@ def admin_users():
 # RUN SERVER
 # ============================================================
 
+# Feature suite shares the existing Flask + MongoDB application and user session.
+from features import create_feature_blueprint
+app.register_blueprint(create_feature_blueprint(mongo_db, make_prediction))
+
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=int(os.getenv("PORT", "5000")), debug=False)
