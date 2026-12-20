@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home Price AI · Real Estate Intelligence</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--ink:#142238;--muted:#64748b;--line:#e5eaf1;--brand:#315efb}body{background:#f5f7fb;color:var(--ink);font-family:Inter,system-ui,sans-serif}.top{background:#101d35;color:white;padding:30px 0}.wrap{max-width:1180px}.card{border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 22px #172b4d08}.metric{font-size:1.8rem;font-weight:750}.muted{color:var(--muted)}.section-title{font-weight:700}#map{height:320px;border-radius:12px}.property{border:1px solid var(--line);border-radius:12px;padding:14px}.btn-primary{background:var(--brand)}.form-label{font-size:.85rem;font-weight:600}.result{background:#eef3ff;border-radius:12px;padding:14px}
+</style>
+</head>
+<body>
+<header class="top"><div class="container wrap d-flex flex-wrap justify-content-between align-items-center gap-3"><div><div class="small text-uppercase opacity-75">Home Price AI · Pro tools</div><h1 class="h3 mb-1">Real Estate Intelligence Dashboard</h1><div class="opacity-75">Value properties, compare opportunities and explore investment scenarios.</div></div><a class="btn btn-outline-light" href="/">← Back to home</a></div></header>
+<main class="container wrap py-4">
+<div id="notice" class="alert d-none"></div>
+<section class="row g-3 mb-4" id="metrics">
+<div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="muted small">Your valuations</div><div class="metric" id="m-count">—</div></div></div>
+<div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="muted small">Average estimate</div><div class="metric" id="m-average">—</div><small class="muted">₹ lakh</small></div></div>
+<div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="muted small">Latest estimate</div><div class="metric" id="m-latest">—</div><small class="muted">₹ lakh</small></div></div>
+<div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="muted small">Saved / favourites</div><div class="metric" id="m-saved">—</div></div></div>
+</section>
+<div class="row g-4">
+<div class="col-lg-7"><section class="card p-4 h-100"><h2 class="h5 section-title">Save a property valuation</h2><p class="muted small">Uses the existing prediction pipeline and stores the result privately in your MongoDB account.</p>
+<form id="property-form" class="row g-3">
+<div class="col-12"><label class="form-label">Property name (optional)</label><input class="form-control" name="name" placeholder="e.g. 2BHK near metro"></div>
+<div class="col-md-6"><label class="form-label">Area (sq.ft)</label><input class="form-control" name="area_sqft" type="number" min="1" step="any" required value="1200"></div>
+<div class="col-md-3"><label class="form-label">Bedrooms</label><input class="form-control" name="bedrooms" type="number" min="1" required value="2"></div>
+<div class="col-md-3"><label class="form-label">Bathrooms</label><input class="form-control" name="bathrooms" type="number" min="1" required value="2"></div>
+<div class="col-md-6"><label class="form-label">City</label><select class="form-select" name="location"><option>Mumbai</option><option>Bangalore</option><option>Delhi</option><option>Pune</option><option>Hyderabad</option><option>Chennai</option><option>Kochi</option><option>Kolkata</option><option>Ahmedabad</option><option>Jaipur</option></select></div>
+<div class="col-md-6"><label class="form-label">Property type</label><select class="form-select" name="property_type"><option>Apartment</option><option>Villa</option><option>Independent House</option></select></div>
+<div class="col-md-4"><label class="form-label">Age (years)</label><input class="form-control" name="age_years" type="number" min="0" value="5"></div>
+<div class="col-md-4"><label class="form-label">Floors</label><input class="form-control" name="floors" type="number" min="0" value="2"></div>
+<div class="col-md-4"><label class="form-label">Parking</label><input class="form-control" name="parking" type="number" min="0" value="1"></div>
+<div class="col-md-4"><label class="form-label">Balconies</label><input class="form-control" name="balcony" type="number" min="0" value="1"></div>
+<div class="col-md-4"><label class="form-label">Distance to centre (km)</label><input class="form-control" name="distance_to_city_km" type="number" min="0" step="any" value="5"></div>
+<div class="col-md-4"><label class="form-label">Nearby schools</label><input class="form-control" name="nearby_schools" type="number" min="0" value="4"></div>
+<div class="col-md-4"><label class="form-label">Nearby hospitals</label><input class="form-control" name="nearby_hospitals" type="number" min="0" value="3"></div>
+<div class="col-md-4"><label class="form-label">Furnishing</label><select class="form-select" name="furnished_status"><option>Furnished</option><option>Semi-Furnished</option><option>Unfurnished</option></select></div>
+<div class="col-md-4"><label class="form-label">Facing</label><select class="form-select" name="property_facing"><option>East</option><option>West</option><option>North</option><option>South</option></select></div>
+<div class="col-12"><button class="btn btn-primary" type="submit">Predict and save property</button></div></form><div id="save-result" class="mt-3"></div></section></div>
+<div class="col-lg-5"><section class="card p-4 mb-4"><h2 class="h5 section-title">Investment return calculator</h2><p class="muted small">Illustrative rental yield and appreciation scenario.</p>
+<form id="investment-form" class="row g-3">
+<div class="col-6"><label class="form-label">Purchase price (₹ lakh)</label><input class="form-control" name="purchase_price_lakhs" type="number" min=".01" step="any" value="80" required></div>
+<div class="col-6"><label class="form-label">Monthly rent (₹)</label><input class="form-control" name="monthly_rent" type="number" min="0" step="any" value="25000"></div>
+<div class="col-6"><label class="form-label">Annual costs (₹)</label><input class="form-control" name="annual_costs" type="number" min="0" value="60000"></div>
+<div class="col-6"><label class="form-label">Annual appreciation (%)</label><input class="form-control" name="annual_appreciation_percent" type="number" min="0" max="50" step="any" value="5"></div>
+<div class="col-12"><label class="form-label">Holding period (years)</label><input class="form-control" name="holding_years" type="number" min="1" max="50" value="5"></div>
+<div class="col-12"><button class="btn btn-primary">Calculate returns</button></div></form><div id="investment-result" class="mt-3"></div></section>
+<section class="card p-4"><h2 class="h5 section-title">ML model comparison</h2><p class="muted small">Evaluates three regressors on the same held-out dataset split. Results are metrics, not proof of future accuracy.</p><button id="models-btn" class="btn btn-outline-primary">Benchmark models</button><div id="models-result" class="mt-3"></div></section></div>
+<div class="col-12"><section class="card p-4"><div class="d-flex flex-wrap justify-content-between gap-2"><div><h2 class="h5 section-title mb-1">Saved properties & favourites</h2><p class="muted small mb-0">Select 2–4 properties to compare and download individual valuation reports.</p></div><button id="compare-btn" class="btn btn-outline-primary">Compare selected</button></div><div id="properties" class="row g-3 mt-1"></div><div id="comparison" class="mt-3"></div></section></div>
+<div class="col-12"><section class="card p-4"><h2 class="h5 section-title">Your property map</h2><p class="muted small">Saved properties grouped by city. Pins use approximate city-centre coordinates, not exact property locations.</p><div id="map"></div><div id="map-note" class="muted small mt-2"></div></section></div>
+</div>
+<footer class="text-center muted small py-4">Estimates are informational only and are not certified valuations or investment advice.</footer>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+function notify(msg,bad=false){const n=$("#notice");n.textContent=msg;n.className="alert "+(bad?"alert-danger":"alert-success");}
+async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})}});const d=await r.json();if(!r.ok)throw new Error(d.error||"Request failed");return d;}
+const formData=f=>Object.fromEntries(new FormData(f).entries());
+function metric(v){return Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});}
+async function refresh(){const d=await api("/api/features/dashboard");$("#m-count").textContent=d.prediction_count;$("#m-average").textContent=metric(d.average_lakhs);$("#m-latest").textContent=metric(d.latest_lakhs);$("#m-saved").textContent=d.saved_count+" / "+d.favorite_count;await loadProperties();await loadMap();}
+let saved=[];
+async function loadProperties(){const d=await api("/api/features/properties");saved=d.properties;const host=$("#properties");host.innerHTML="";if(!saved.length){host.innerHTML='<div class="col-12 muted small">No saved properties yet. Create a valuation above to get started.</div>';return;}saved.forEach(p=>{const el=document.createElement("div");el.className="col-md-6 col-xl-4";el.innerHTML='<div class="property h-100"><div class="d-flex justify-content-between gap-2"><strong></strong><input type="checkbox" class="compare-check form-check-input" aria-label="Select for comparison"></div><div class="muted small mt-1"></div><div class="fs-5 fw-bold mt-2"></div><div class="muted small"></div><div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-sm btn-outline-secondary fav"></button><a class="btn btn-sm btn-outline-primary report">PDF report</a></div></div>';el.querySelector("strong").textContent=p.name;el.querySelectorAll(".muted")[0].textContent=p.location+" · "+p.property_type+" · "+metric(p.area_sqft)+" sq.ft";el.querySelectorAll(".fs-5")[0].textContent="₹ "+metric(p.predicted_price_lakhs)+" lakh";el.querySelectorAll(".muted")[1].textContent="₹ "+metric(p.price_per_sqft)+" / sq.ft";el.querySelector(".compare-check").value=p.id;const b=el.querySelector(".fav");b.textContent=p.favorite?"★ Favourited":"☆ Favourite";b.onclick=async()=>{try{await api("/api/features/properties/"+p.id+"/favorite",{method:"POST",body:"{}"});await refresh();}catch(e){notify(e.message,true)}};el.querySelector(".report").href="/features/report/"+p.id+".pdf";host.appendChild(el);});}
+$("#property-form").onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,d=formData(f);["area_sqft","distance_to_city_km"].forEach(k=>d[k]=Number(d[k]));["bedrooms","bathrooms","age_years","floors","parking","balcony","nearby_schools","nearby_hospitals"].forEach(k=>d[k]=Number(d[k]));try{const r=await api("/api/features/properties",{method:"POST",body:JSON.stringify(d)});$("#save-result").innerHTML='<div class="result"><strong>Estimated value: ₹ '+metric(r.property.predicted_price_lakhs)+' lakh</strong><div class="small">₹ '+metric(r.property.price_per_sqft)+' per sq.ft · saved to your account</div></div>';f.reset();await refresh();}catch(err){notify(err.message,true)}};
+$("#investment-form").onsubmit=async e=>{e.preventDefault();const d=formData(e.currentTarget);for(const k of Object.keys(d))d[k]=Number(d[k]);try{const r=await api("/api/features/investment",{method:"POST",body:JSON.stringify(d)});$("#investment-result").innerHTML='<div class="result"><div>Gross rental yield: <strong>'+r.gross_yield_percent+'%</strong></div><div>Net rental yield: <strong>'+r.net_yield_percent+'%</strong></div><div>Projected future value: <strong>₹ '+metric(r.future_value_lakhs)+' lakh</strong></div><div>Illustrative total gain: <strong>₹ '+metric(r.estimated_total_gain_lakhs)+' lakh</strong></div><small class="muted">'+r.disclaimer+'</small></div>';}catch(err){notify(err.message,true)}};
+$("#compare-btn").onclick=async()=>{const ids=[...document.querySelectorAll(".compare-check:checked")].map(x=>x.value);try{const d=await api("/api/features/compare",{method:"POST",body:JSON.stringify({ids})});const rows=d.properties.map(p=>'<tr><td>'+p.name+'</td><td>'+p.location+'</td><td>'+metric(p.area_sqft)+'</td><td>₹ '+metric(p.predicted_price_lakhs)+' L</td><td>₹ '+metric(p.price_per_sqft)+'</td></tr>').join("");$("#comparison").innerHTML='<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Property</th><th>City</th><th>Area (sq.ft)</th><th>Estimate</th><th>₹/sq.ft</th></tr></thead><tbody>'+rows+'</tbody></table></div>';}catch(e){notify(e.message,true)}};
+$("#models-btn").onclick=async()=>{const b=$("#models-btn");b.disabled=true;b.textContent="Benchmarking…";try{const d=await api("/api/features/models/compare",{method:"POST",body:"{}"});$("#models-result").innerHTML='<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Model</th><th>MAE (₹ L)</th><th>RMSE (₹ L)</th><th>R²</th></tr></thead><tbody>'+d.models.map(m=>'<tr><td>'+m.model+'</td><td>'+m.mae_lakhs+'</td><td>'+m.rmse_lakhs+'</td><td>'+m.r2+'</td></tr>').join("")+'</tbody></table></div><small class="muted">'+d.note+'</small>';}catch(e){notify(e.message,true)}finally{b.disabled=false;b.textContent="Benchmark models"}};
+let map;
+async function loadMap(){if(!window.L){$("#map-note").textContent="Map library unavailable; check your internet connection.";return;}if(!map){map=L.map("map").setView([20.5,78.9],4);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(map);}const d=await api("/api/features/map");map.eachLayer(l=>{if(l instanceof L.Marker)map.removeLayer(l)});d.markers.forEach(m=>L.marker([m.lat,m.lng]).addTo(map).bindPopup("<strong>"+m.city+"</strong><br>"+m.count+" saved · avg ₹ "+metric(m.average_lakhs)+" lakh"));$("#map-note").textContent=d.precision;}
+refresh().catch(e=>notify(e.message,true));
+</script>
+</body></html>
